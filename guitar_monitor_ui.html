@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2c7 0 12 3 12 9 0 8-7 17-12 19C11 28 4 19 4 11 4 5 9 2 16 2z' fill='%23f5a524'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0e1014; --card: #161920; --card2: #1c2029; --line: #272c37;
+    --text: #e9ebf1; --muted: #8b93a5; --faint: #5b6273;
+    --accent: #f5a524; --green: #3ecf8e; --yellow: #f5d90a; --red: #ff4d4f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; }
+  .brand svg { width: 22px; height: 22px; }
+  .pill { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 12px;
+    border-radius: 999px; background: var(--card2); color: var(--muted); border: 1px solid var(--line); }
+  .led { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .pill.live .led { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .pill.live { color: var(--text); }
+  .pill.rec .led { background: var(--red); box-shadow: 0 0 10px var(--red); animation: blink 1s steps(2) infinite; }
+  .pill.err .led { background: var(--red); }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(290px, 1fr); gap: 20px;
+    padding: 24px 28px 8px; max-width: 1180px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .takes { grid-column: 1 / -1; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+    margin: 0 0 14px; font-weight: 600; }
+
+  /* level meter */
+  .meter-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .meter-head h2 { margin: 0; }
+  #db { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 600; min-width: 92px; text-align: right; }
+  .clip { font-size: 12px; font-weight: 700; letter-spacing: .06em; padding: 2px 8px; border-radius: 6px;
+    background: #2a1416; color: #6b3a3d; transition: background .1s, color .1s; }
+  .clip.on { background: var(--red); color: #fff; }
+  .meter { position: relative; height: 30px; border-radius: 8px; background: #0b0d11; overflow: hidden;
+    border: 1px solid var(--line); }
+  .meter-fill { position: absolute; inset: 0; --w: 0%;
+    background: linear-gradient(90deg, #1f9d6a 0%, var(--green) 55%, var(--yellow) 80%, #ff8a3d 90%, var(--red) 100%);
+    clip-path: inset(0 calc(100% - var(--w)) 0 0); }
+  .meter-seg { position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 7px, #0b0d11 7px 9px); }
+  .meter-peak { position: absolute; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; background: #fff;
+    left: 0; opacity: .9; transform: translateX(-3px); }
+  .scale { position: relative; height: 18px; margin-top: 4px; font-size: 11px; color: var(--faint);
+    font-variant-numeric: tabular-nums; }
+  .scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .scale span:first-child { transform: none; }
+  .scale span:last-child { transform: translateX(-100%); }
+  canvas#hist { display: block; width: 100%; height: 84px; margin-top: 10px; border-radius: 8px;
+    background: #0b0d11; border: 1px solid var(--line); }
+
+  /* transport */
+  .transport { display: flex; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line);
+    background: var(--card2); border-radius: 10px; padding: 9px 14px; }
+  .btn:hover:not(:disabled) { border-color: #3a4150; background: #222734; }
+  .btn svg { width: 18px; height: 18px; }
+  .btn.ghost { background: transparent; }
+  .rec-btn { display: inline-flex; align-items: center; gap: 12px; padding: 11px 22px 11px 16px;
+    border-radius: 999px; border: 1px solid #4a2326; background: #2a1517; font-weight: 600; font-size: 16px; }
+  .rec-btn:hover:not(:disabled) { background: #351a1d; }
+  .rec-btn .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--red);
+    box-shadow: 0 0 0 3px #4a2326; transition: border-radius .15s; }
+  .rec-btn.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .rec-btn.on .dot { background: #fff; border-radius: 4px; box-shadow: none; width: 14px; height: 14px; margin: 2px; }
+  #recTime { font-variant-numeric: tabular-nums; min-width: 42px; }
+  .vol { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .vol input[type=range] { width: 150px; accent-color: var(--accent); }
+  #volVal { width: 44px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card2); padding: 0; }
+  .icon-btn svg { width: 18px; height: 18px; }
+  .icon-btn.on { background: #3a2a10; border-color: var(--accent); color: var(--accent); }
+
+  .msg { margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 14px; display: none; }
+  .msg.error { display: block; background: #2a1416; border: 1px solid #5a2529; color: #ffb3b5; }
+  .msg.notice { display: block; background: #2a2210; border: 1px solid #5a4719; color: #ffd98a; }
+
+  /* setup */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #0b0d11; padding: 5px;
+    border-radius: 12px; border: 1px solid var(--line); margin-bottom: 16px; }
+  .seg button { border: 0; background: transparent; border-radius: 8px; padding: 9px 8px; text-align: left; }
+  .seg button b { display: block; font-weight: 600; font-size: 14px; }
+  .seg button small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .seg button.on { background: var(--card2); box-shadow: inset 0 0 0 1px var(--accent); }
+  .seg button.on b { color: var(--accent); }
+  label.field { display: block; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  label.field select { display: block; width: 100%; margin-top: 5px; padding: 9px 10px; border-radius: 10px;
+    background: var(--card2); border: 1px solid var(--line); }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; color: var(--muted);
+    margin: 6px 0 16px; }
+  .facts b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* tuner + metronome shared */
+  .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .card-head h2 { margin: 0; }
+  .card-head .ref { color: var(--faint); font-size: 12px; }
+  .switch { margin-left: auto; position: relative; width: 46px; height: 26px; border-radius: 999px; flex-shrink: 0;
+    border: 1px solid var(--line); background: #0b0d11; padding: 0; transition: background .15s, border-color .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--faint); transition: transform .15s, background .15s; }
+  .switch.on { background: #3a2a10; border-color: var(--accent); }
+  .switch.on::after { transform: translateX(20px); background: var(--accent); }
+  .off-note { color: var(--faint); font-size: 13px; margin-top: 12px; min-height: 1px; }
+  .off-note:empty { display: none; }
+
+  /* tuner */
+  .tuner-body { transition: opacity .2s; }
+  .tuner-body.off { opacity: .35; }
+  .note-row { display: flex; align-items: center; justify-content: center; gap: 26px; }
+  .note { font-size: 66px; font-weight: 700; line-height: 1; min-width: 150px; text-align: center; transition: color .12s; }
+  .note sub { font-size: 22px; color: var(--muted); font-weight: 600; vertical-align: baseline; margin-left: 2px; }
+  .dir { font-size: 30px; width: 36px; text-align: center; color: #2b313d; transition: color .1s; }
+  .dir.lit { color: var(--accent); }
+  .tuner-body.intune .note { color: var(--green); }
+  .tuner-body.stale .note-row, .tuner-body.stale .tuner-read { opacity: .45; }
+  .cents { position: relative; height: 46px; margin-top: 16px; border-radius: 8px; background: #0b0d11;
+    border: 1px solid var(--line); overflow: hidden; }
+  .cents .zone { position: absolute; top: 0; bottom: 0; left: 45%; width: 10%; background: rgba(62,207,142,.13);
+    border-left: 1px solid rgba(62,207,142,.35); border-right: 1px solid rgba(62,207,142,.35); }
+  .cents .tick { position: absolute; bottom: 0; width: 1px; height: 7px; background: #2b313d; }
+  .cents .tick.major { height: 14px; background: #3d4453; }
+  .cents .tick.center { height: 100%; background: #3d4453; }
+  .needle { position: absolute; top: 5px; bottom: 5px; width: 4px; margin-left: -2px; border-radius: 2px; left: 50%;
+    background: var(--accent); box-shadow: 0 0 10px rgba(245,165,36,.6); opacity: 0; transition: opacity .15s, background .12s; }
+  .tuner-body.has .needle { opacity: 1; }
+  .tuner-body.intune .needle { background: var(--green); box-shadow: 0 0 12px rgba(62,207,142,.75); }
+  .tuner-read { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; margin-top: 4px; font-size: 13px;
+    color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tuner-read #tHint { color: var(--text); font-weight: 600; }
+  .tuner-body.intune #tHint { color: var(--green); }
+  .tuner-read span:last-child { text-align: right; }
+  .strings { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 14px; }
+  .strings div { text-align: center; padding: 7px 0 6px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--card2); font-weight: 650; color: var(--muted); line-height: 1.15; transition: all .12s; }
+  .strings small { display: block; font-size: 11px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .strings div.near { border-color: var(--accent); color: var(--accent); }
+  .strings div.ok { border-color: var(--green); color: var(--green); background: rgba(62,207,142,.08); }
+
+  /* metronome */
+  .bpm-row { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 12px; }
+  .bpm-row > :first-child { grid-column: 2; }
+  .bpm { text-align: center; min-width: 96px; }
+  .bpm span { display: block; font-size: 50px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .bpm small { font-size: 11px; color: var(--muted); letter-spacing: .12em; }
+  .bpm-row .icon-btn { font-size: 22px; line-height: 1; }
+  #tapBtn { justify-self: end; padding: 9px 13px; }
+  #tapBtn.tapped { background: #3a2a10; border-color: var(--accent); color: var(--accent); }
+  #bpmSlider { display: block; width: 100%; margin: 14px 0 0; accent-color: var(--accent); }
+  .dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 16px 0 4px; min-height: 20px; }
+  .dots i { width: 18px; height: 18px; border-radius: 50%; background: #262b36; transition: background .06s, transform .06s, box-shadow .06s; }
+  .dots i.accent { box-shadow: inset 0 0 0 2px #5a4719; }
+  .dots i.hit { background: var(--text); transform: scale(1.18); }
+  .dots i.accent.hit { background: var(--accent); box-shadow: 0 0 12px rgba(245,165,36,.7); }
+  .opt { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .opt > span:first-child { width: 78px; flex-shrink: 0; }
+  .chips { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 250px; }
+  .chips button { min-width: 0; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--card2);
+    padding: 0; font-size: 13px; }
+  .chips button.on { border-color: var(--accent); color: var(--accent); background: #3a2a10; }
+  .opt input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .opt .switch { margin-left: 0; }
+  #clickVolVal { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* takes */
+  .takes-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .takes-head h2 { margin: 0; }
+  .takes-head .where { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .takes-head .btn { margin-left: auto; flex-shrink: 0; }
+  ul#takes { list-style: none; margin: 8px 0 0; padding: 0; }
+  ul#takes li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 14px; align-items: center;
+    padding: 10px 6px; border-top: 1px solid var(--line); }
+  ul#takes li:first-child { border-top: 0; }
+  .take-title { font-weight: 500; }
+  .take-sub { font-size: 12px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .take-dur { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; text-align: right; }
+  .take-actions { display: flex; gap: 6px; justify-content: flex-end; min-width: 114px; }
+  .take-actions a, .take-actions button { width: 34px; height: 34px; display: grid; place-items: center;
+    border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--muted); padding: 0; }
+  .take-actions a:hover, .take-actions button:hover { border-color: var(--line); color: var(--text); background: var(--card2); }
+  .take-actions svg { width: 17px; height: 17px; }
+  .play-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--card2);
+    display: grid; place-items: center; padding: 0; }
+  .play-btn svg { width: 16px; height: 16px; }
+  .play-btn.on { background: var(--accent); border-color: var(--accent); color: #1a1205; }
+  .progress { height: 3px; border-radius: 2px; background: #262b36; margin-top: 6px; overflow: hidden; display: none; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--accent); }
+  li.playing .progress { display: block; }
+  li.live .take-title::after { content: "recording…"; margin-left: 8px; font-size: 12px; color: var(--red); font-weight: 600; }
+  .badge { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; vertical-align: 1px;
+    background: rgba(62,207,142,.12); color: var(--green); }
+  .take-actions button.dn.busy { color: var(--accent); }
+  .take-actions button.dn.busy svg { animation: spin 1.2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .dn-status { font-size: 12px; color: var(--accent); display: none; }
+  li.denoising .dn-status { display: block; }
+  .empty { color: var(--faint); font-size: 14px; padding: 18px 4px 6px; }
+  .badge.vid { background: rgba(245,165,36,.13); color: var(--accent); }
+  #vbusy { color: var(--accent); font-size: 12px; white-space: nowrap; }
+
+  /* camera */
+  .cam-card { grid-column: 1 / -1; }
+  .cam-body { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .cam-body { grid-template-columns: 1fr; } }
+  .cam-card.off .cam-body { display: none; }
+  .cam-card.off .card-head { margin-bottom: 0; }
+  .cam-card .off-note { margin-top: 0; }
+  .cam-card:not(.off) .off-note { margin-top: 12px; }
+  .cam-view { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden;
+    background: #0b0d11; border: 1px solid var(--line); }
+  .cam-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+  .cam-view.live img { display: block; }
+  .cam-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 14px;
+    text-align: center; padding: 24px; }
+  .cam-view.live .cam-ph { display: none; }
+  .cam-rec { position: absolute; top: 10px; left: 10px; font-size: 12px; font-weight: 700; letter-spacing: .05em;
+    padding: 3px 8px; border-radius: 6px; background: rgba(255,77,79,.92); color: #fff; display: none; }
+  .cam-view.rec .cam-rec { display: block; animation: blink 1s steps(2) infinite; }
+  .cam-side .facts { margin-top: 0; }
+
+  /* video player */
+  .vmodal { position: fixed; inset: 0; background: rgba(8,9,12,.92); display: none; place-items: center; z-index: 9; padding: 24px; }
+  .vmodal.show { display: grid; }
+  .vbox { width: min(1100px, 100%); }
+  .vbox video { display: block; width: 100%; max-height: 78vh; border-radius: 12px; background: #000; }
+  .vbar { display: flex; align-items: center; gap: 14px; margin-top: 12px; color: var(--muted); font-size: 14px; }
+  .vbar .btn { margin-left: auto; flex-shrink: 0; }
+  #vnote { color: #ffd98a; font-size: 13px; }
+
+  footer { max-width: 1180px; margin: 0 auto; padding: 8px 28px 28px; display: flex; align-items: center; gap: 16px;
+    color: var(--faint); font-size: 13px; }
+  kbd { font: 12px/1 "Segoe UI", sans-serif; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--card2); color: var(--muted); }
+  footer .btn { margin-left: auto; }
+  footer .closes { color: var(--faint); font-size: 12px; }
+  @media (max-width: 860px) { footer { flex-wrap: wrap; } }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;
+    background: #222734; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px;
+    transition: all .2s; pointer-events: none; font-size: 14px; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .overlay { position: fixed; inset: 0; background: rgba(8,9,12,.86); display: none; place-items: center;
+    text-align: center; z-index: 10; }
+  .overlay.show { display: grid; }
+  .overlay h3 { margin: 0 0 6px; font-size: 20px; }
+  .overlay p { color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c7 0 12 3 12 9 0 8-7 17-12 19C11 28 4 19 4 11 4 5 9 2 16 2z" fill="#f5a524"/></svg>
+    Guitar Monitor
+  </div>
+  <div id="status" class="pill"><span class="led"></span><span id="statusText">Connecting…</span></div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="meter-head">
+      <h2>Input level</h2>
+      <span id="clip" class="clip">CLIP</span>
+      <span id="db">−∞ dB</span>
+    </div>
+    <div class="meter" aria-hidden="true">
+      <div class="meter-fill" id="fill"></div>
+      <div class="meter-seg"></div>
+      <div class="meter-peak" id="peak"></div>
+    </div>
+    <div class="scale" id="scale"></div>
+    <canvas id="hist" aria-label="Level over the last 15 seconds"></canvas>
+
+    <div class="transport">
+      <button id="recBtn" class="rec-btn" title="Record (R)">
+        <span class="dot"></span><span id="recLabel">Record</span><span id="recTime"></span>
+      </button>
+      <button id="powerBtn" class="btn" title="Start or stop hearing the guitar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>
+        <span id="powerLabel">Stop</span>
+      </button>
+      <div class="vol">
+        <button id="muteBtn" class="icon-btn" title="Mute (M)">
+          <svg id="spk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path id="cross" d="m16 9 6 6m0-6-6 6" style="display:none"/></svg>
+        </button>
+        <input id="vol" type="range" min="0" max="400" step="10" value="100" aria-label="Monitor volume">
+        <span id="volVal">100%</span>
+      </div>
+    </div>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Setup</h2>
+    <div class="seg" role="radiogroup" aria-label="Mode">
+      <button data-mode="low" role="radio"><b>Low latency</b><small>~8 ms · other PC sound paused</small></button>
+      <button data-mode="shared" role="radio"><b>Play-along</b><small>~55 ms · YouTube etc. still play</small></button>
+    </div>
+    <label class="field">Input (guitar)<select id="inSel"></select></label>
+    <label class="field">Output (where you listen)<select id="outSel"></select></label>
+    <div class="facts">
+      <span>Delay</span><b id="fLat">–</b>
+      <span>Format</span><b id="fFmt">–</b>
+      <span>Dropouts</span><b id="fDrop">0</b>
+    </div>
+    <div class="row">
+      <button id="refreshBtn" class="btn ghost" title="Use after plugging something in">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+        Refresh devices
+      </button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Tuner</h2>
+      <span class="ref">A = 440 Hz · standard tuning</span>
+      <button id="tunerSw" class="switch" role="switch" aria-checked="false" aria-label="Tuner" title="Tuner on / off"></button>
+    </div>
+    <div class="tuner-body off" id="tunerBody">
+      <div class="note-row">
+        <span class="dir" id="flat" title="Flat">♭</span>
+        <div class="note"><span id="noteName">–</span><sub id="noteOct"></sub></div>
+        <span class="dir" id="sharp" title="Sharp">♯</span>
+      </div>
+      <div class="cents" id="cents"><div class="zone"></div><div class="needle" id="needle"></div></div>
+      <div class="scale" id="centsScale"></div>
+      <div class="tuner-read"><span id="tHz">– Hz</span><span id="tHint">Tuner off</span><span id="tCents">– ¢</span></div>
+      <div class="strings" id="strings"></div>
+    </div>
+    <div class="off-note" id="tunerNote"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Metronome</h2>
+      <button id="metroSw" class="switch" role="switch" aria-checked="false" aria-label="Metronome" title="Metronome on / off"></button>
+    </div>
+    <div class="bpm-row">
+      <button class="icon-btn" id="bpmDown" title="Slower (Shift: −5)" aria-label="Slower">−</button>
+      <div class="bpm"><span id="bpmVal">100</span><small>BPM</small></div>
+      <button class="icon-btn" id="bpmUp" title="Faster (Shift: +5)" aria-label="Faster">+</button>
+      <button class="btn" id="tapBtn" title="Tap the tempo a few times (T)">Tap</button>
+    </div>
+    <input id="bpmSlider" type="range" min="30" max="250" step="1" value="100" aria-label="Tempo">
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <div class="opt"><span>Beats / bar</span>
+      <div class="chips" id="beatChips" role="radiogroup" aria-label="Beats per bar"></div>
+    </div>
+    <div class="opt"><span>Accent</span>
+      <button id="accentSw" class="switch" role="switch" aria-checked="false" aria-label="Accent beat 1"
+        title="Off: every beat sounds the same. On: beat 1 of each bar is louder and higher."></button>
+    </div>
+    <div class="opt"><span>Click volume</span>
+      <input id="clickVol" type="range" min="0" max="100" step="5" value="60" aria-label="Click volume">
+      <span id="clickVolVal">60%</span>
+    </div>
+    <div class="off-note" id="metroNote"></div>
+  </section>
+
+  <section class="card cam-card off" id="camCard">
+    <div class="card-head">
+      <h2>Camera</h2>
+      <span class="ref">optional · films your takes</span>
+      <button id="camSw" class="switch" role="switch" aria-checked="false" aria-label="Camera" title="Camera on / off"></button>
+    </div>
+    <div class="cam-body">
+      <div class="cam-view" id="camView">
+        <img id="camImg" alt="Camera preview">
+        <div class="cam-ph" id="camPh">Camera off</div>
+        <span class="cam-rec">● REC</span>
+      </div>
+      <div class="cam-side">
+        <label class="field">Camera<select id="camSel"></select></label>
+        <div class="facts">
+          <span>Picture</span><b id="camFmt">–</b>
+          <span>Each take</span><b>MP4 video with the guitar sound, plus the WAV</b>
+        </div>
+      </div>
+    </div>
+    <div class="off-note" id="camNote"></div>
+  </section>
+
+  <section class="card takes">
+    <div class="takes-head">
+      <h2>Recordings</h2>
+      <span class="where" id="where"></span>
+      <span id="vbusy"></span>
+      <button id="folderBtn" class="btn ghost">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>
+        Open folder
+      </button>
+    </div>
+    <ul id="takes"></ul>
+    <div class="empty" id="empty">No recordings yet. Press <kbd>R</kbd> or the Record button and play.</div>
+  </section>
+</main>
+
+<footer>
+  <span><kbd>R</kbd> record</span><span><kbd>M</kbd> mute</span><span><kbd>T</kbd> tap tempo</span><span><kbd>Space</kbd> play / stop last take</span>
+  <span class="closes">Closing this page stops Guitar Monitor</span>
+  <button id="quitBtn" class="btn ghost">Quit Guitar Monitor</button>
+</footer>
+
+<div class="vmodal" id="vmodal">
+  <div class="vbox">
+    <video id="vplayer" controls playsinline></video>
+    <div class="vbar"><span id="vtitle"></span><span id="vnote"></span>
+      <button class="btn" id="vclose" title="Close (Esc)">Close</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay"><div><h3 id="ovTitle">Guitar Monitor stopped</h3><p id="ovText">You can close this tab. Double-click Guitar Monitor.bat to start it again.</p></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const HEAD = { "Content-Type": "application/json", "X-Guitar-Monitor": "1" };
+const post = (url, body = {}) => fetch(url, { method: "POST", headers: HEAD, body: JSON.stringify(body) })
+  .then(r => r.json()).then(r => { if (r.error) toast(r.error); if (r.state) S = r.state; render(); return r; })
+  .catch(() => ({}));
+
+let S = null, prevRecName = null, takes = [], devMode = null, quitting = false;
+let shown = -120, peakDb = -120, peakAt = 0;
+const HIST = 250, hist = new Array(HIST).fill(0), histRec = new Array(HIST).fill(false);
+let audioEl = null, audioName = null, videoName = null;
+
+const toDb = v => v > 1e-6 ? 20 * Math.log10(v) : -120;
+const pct = db => Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 2600); }
+
+// scale under the meter
+$("#scale").innerHTML = [-60, -48, -36, -24, -12, -6, 0]
+  .map(d => `<span style="left:${pct(d)}%">${d === 0 ? "0 dB" : d}</span>`).join("");
+
+// ---------------- live state from the server
+// Each page has a random id. Closing the page says goodbye, and Guitar Monitor shuts itself down
+// a few seconds later unless a page is open again by then (a reload is).
+const TAB = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+const es = new EventSource("/api/events?tab=" + TAB);
+addEventListener("pagehide", () => {
+  if (quitting) return;
+  const body = JSON.stringify({ tab: TAB });
+  // a beacon is what browsers promise to deliver while a page closes; the fetch is the backup
+  if (navigator.sendBeacon) navigator.sendBeacon("/api/bye", body);
+  fetch("/api/bye", { method: "POST", headers: HEAD, body, keepalive: true }).catch(() => {});
+});
+addEventListener("pageshow", e => { if (e.persisted) location.reload(); });  // came back via Back/Forward: reconnect
+addEventListener("beforeunload", e => { if (S && S.rec && !quitting) { e.preventDefault(); e.returnValue = ""; } });
+es.onmessage = e => {
+  S = JSON.parse(e.data);
+  hist.push(S.running ? S.level : 0); hist.shift();
+  histRec.push(!!S.rec); histRec.shift();
+  render();
+};
+es.onerror = () => { if (!quitting) { $("#status").className = "pill err"; $("#statusText").textContent = "Disconnected – is the window still open?"; } };
+
+function render() {
+  if (!S) return;
+  const st = $("#status");
+  if (S.rec) { st.className = "pill rec"; $("#statusText").textContent = "Recording " + mmss(S.rec.seconds); }
+  else if (S.running) { st.className = "pill live"; $("#statusText").textContent = `Live · ${S.info.latency_ms} ms`; }
+  else if (S.error) { st.className = "pill err"; $("#statusText").textContent = "Not running"; }
+  else { st.className = "pill"; $("#statusText").textContent = "Stopped"; }
+
+  $("#clip").classList.toggle("on", S.running && S.clip);
+  const rb = $("#recBtn");
+  rb.classList.toggle("on", !!S.rec);
+  rb.disabled = !S.running;
+  $("#recLabel").textContent = S.rec ? "Stop" : "Record";
+  $("#recTime").textContent = S.rec ? mmss(S.rec.seconds) : "";
+  $("#powerLabel").textContent = S.running ? "Stop" : "Start";
+  $("#muteBtn").classList.toggle("on", S.muted);
+  $("#waves").style.display = S.muted ? "none" : "";
+  $("#cross").style.display = S.muted ? "" : "none";
+  if (document.activeElement !== $("#vol")) { $("#vol").value = Math.round(S.gain * 100); $("#volVal").textContent = Math.round(S.gain * 100) + "%"; }
+
+  document.querySelectorAll(".seg button").forEach(b => { const on = b.dataset.mode === S.mode;
+    b.classList.toggle("on", on); b.setAttribute("aria-checked", on); b.disabled = !!S.rec; });
+  $("#inSel").disabled = $("#outSel").disabled = $("#refreshBtn").disabled = !!S.rec;
+  if (devMode !== S.mode) loadDevices(S.mode);
+
+  const i = S.info;
+  $("#fLat").textContent = i ? `~${i.latency_ms} ms (${i.api === "wdm-ks" ? "direct" : i.api.toUpperCase()})` : "–";
+  $("#fFmt").textContent = i ? `${(i.sr / 1000).toFixed(1)} kHz · ${i.in_ch === 1 ? "mono" : "stereo"}` : "–";
+  $("#fDrop").textContent = S.xruns;
+
+  const msg = $("#msg");
+  msg.className = "msg" + (S.error ? " error" : S.notice ? " notice" : "");
+  msg.textContent = S.error || S.notice || "";
+  $("#where").textContent = S.rec_dir;
+
+  if (S.tuner) renderTuner();
+  if (S.metro) renderMetro();
+
+  if (prevRecName && !S.rec) { toast("Saved " + prevRecName + (S.video_busy.length ? " · saving the video…" : "")); loadTakes(); }
+  if (!prevRecName && S.rec) { loadTakes(); if (S.camera.on && !S.rec.video) toast("Recording sound only: the camera isn't ready"); }
+  prevRecName = S.rec ? S.rec.name : null;
+  renderPlayback();
+  renderDenoise();
+  renderCamera();
+}
+
+// ---------------- camera
+// The preview is an MJPEG stream from the server; it's only connected while the camera is on.
+let camList = null, camLive = false, videoDoneAt;
+function loadCameras() {
+  camList = [];
+  fetch("/api/cameras").then(r => r.json()).then(d => {
+    camList = d.cameras;
+    const sel = $("#camSel"); sel.innerHTML = "";
+    const real = d.cameras.find(c => !/virtual/i.test(c.name)) || d.cameras[0];
+    const a = document.createElement("option"); a.value = "auto";
+    a.textContent = "Auto" + (real ? ` – ${real.name}` : " (no camera found)"); sel.append(a);
+    for (const c of d.cameras) { const o = document.createElement("option"); o.value = c.id; o.textContent = c.name; sel.append(o); }
+    sel.value = S && d.cameras.some(c => c.id === S.camera.want) ? S.camera.want : "auto";
+  });
+}
+function renderCamera() {
+  const c = S.camera, on = c.on, filming = !!(S.rec && S.rec.video);
+  $("#camCard").classList.toggle("off", !on);
+  $("#camSw").classList.toggle("on", on); $("#camSw").setAttribute("aria-checked", on);
+  $("#camSw").disabled = $("#camSel").disabled = filming;
+  if (on && camList === null) loadCameras();
+  const live = on && c.state === "on";
+  if (live !== camLive) {
+    camLive = live;
+    const img = $("#camImg");
+    if (live) img.src = "/api/camera.mjpg?t=" + Date.now(); else img.removeAttribute("src");
+  }
+  const view = $("#camView");
+  view.classList.toggle("live", live);
+  view.classList.toggle("rec", filming);
+  $("#camPh").textContent = c.state === "starting" ? "Starting the camera…" : c.state === "error" ? "No picture" : "Camera off";
+  $("#camFmt").textContent = live ? `${c.size ? c.size.replace("x", " × ") : "?"}${c.fps ? " · " + Math.round(c.fps) + " fps" : ""}` : "–";
+  $("#camNote").textContent = !c.available ? "The camera needs one more package. In a terminal: py -m pip install imageio-ffmpeg"
+    : !on ? "Switch on to film every take: you get an MP4 (picture + guitar) next to the WAV."
+    : c.state === "error" ? c.error : "";
+  $("#vbusy").textContent = S.video_busy.length ? "Saving video…" : "";
+  const d = S.video_done, at = d ? d.at : null;
+  if (videoDoneAt !== undefined && d && at !== videoDoneAt) {
+    toast(d.error ? "Couldn't save the video: " + d.error : "Saved video " + d.name);
+    loadTakes();
+  }
+  videoDoneAt = at;
+}
+$("#camImg").onerror = () => setTimeout(() => { camLive = false; }, 2000);  // stream dropped: reconnect
+
+// ---------------- tuner
+const NOTES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const STRINGS = [["E", 40], ["A", 45], ["D", 50], ["G", 55], ["B", 59], ["e", 64]];  // standard tuning, MIDI notes
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+const signed = (v, unit) => (v > 0 ? "+" + v : v < 0 ? "−" + -v : "0") + unit;
+$("#strings").innerHTML = STRINGS.map(([n, m]) => `<div data-midi="${m}">${n}<small>${midiHz(m).toFixed(1)}</small></div>`).join("");
+{ let t = ""; for (let c = -50; c <= 50; c += 5)
+    t += `<i class="tick${c === 0 ? " center" : c % 25 === 0 ? " major" : ""}" style="left:${c + 50}%"></i>`;
+  $("#cents").insertAdjacentHTML("afterbegin", t); }
+$("#centsScale").innerHTML = [-50, -25, 0, 25, 50].map(c => `<span style="left:${c + 50}%">${signed(c, "")}</span>`).join("");
+let needle = 50, needleTarget = 50, heldF = null, heldAt = 0;
+
+function renderTuner() {
+  const on = S.tuner.on, live = on && S.running, now = performance.now();
+  $("#tunerSw").classList.toggle("on", on); $("#tunerSw").setAttribute("aria-checked", on);
+  if (live && S.tuner.freq) { heldF = S.tuner.freq; heldAt = now; }
+  if (!live) heldF = null;
+  const fresh = live && !!S.tuner.freq, f = fresh || (heldF && now - heldAt < 2500) ? heldF : null;
+  let cls = "tuner-body" + (live ? "" : " off"), hint;
+  const strs = document.querySelectorAll("#strings div");
+  if (f) {
+    const midi = 69 + 12 * Math.log2(f / 440), near = Math.round(midi), cents = (midi - near) * 100, c = Math.round(cents);
+    const inTune = Math.abs(cents) <= 5;
+    cls += " has" + (inTune ? " intune" : "") + (fresh ? "" : " stale");
+    $("#noteName").textContent = NOTES[((near % 12) + 12) % 12];
+    $("#noteOct").textContent = Math.floor(near / 12) - 1;
+    $("#tHz").textContent = f.toFixed(1) + " Hz";
+    $("#tCents").textContent = signed(c, " ¢");
+    $("#flat").classList.toggle("lit", cents < -5);
+    $("#sharp").classList.toggle("lit", cents > 5);
+    hint = inTune ? "In tune" : cents < 0 ? "Tune up ↑" : "Tune down ↓";
+    needleTarget = 50 + Math.max(-50, Math.min(50, cents));
+    strs.forEach(d => { const hit = +d.dataset.midi === near;
+      d.classList.toggle("near", hit && !inTune); d.classList.toggle("ok", hit && inTune); });
+  } else {
+    $("#noteName").textContent = "–"; $("#noteOct").textContent = "";
+    $("#tHz").textContent = "– Hz"; $("#tCents").textContent = "– ¢";
+    $("#flat").classList.remove("lit"); $("#sharp").classList.remove("lit");
+    hint = !on ? "Tuner off" : !S.running ? "Monitor stopped" : "Play one string";
+    needleTarget = 50;
+    strs.forEach(d => d.classList.remove("near", "ok"));
+  }
+  $("#tHint").textContent = hint;
+  $("#tunerBody").className = cls;
+  $("#tunerNote").textContent = on && !S.running ? "Start the monitor to use the tuner." : "";
+}
+
+// ---------------- metronome
+$("#beatChips").innerHTML = [1, 2, 3, 4, 5, 6, 7].map(n => `<button data-beats="${n}" role="radio">${n}</button>`).join("");
+let dotsFor = 0, lastCount = null, hitT = null;
+function renderMetro() {
+  const m = S.metro;
+  $("#metroSw").classList.toggle("on", m.on); $("#metroSw").setAttribute("aria-checked", m.on);
+  if (document.activeElement !== $("#bpmSlider")) { $("#bpmSlider").value = m.bpm; $("#bpmVal").textContent = m.bpm; }
+  if (document.activeElement !== $("#clickVol")) {
+    $("#clickVol").value = Math.round(m.volume * 100); $("#clickVolVal").textContent = Math.round(m.volume * 100) + "%"; }
+  document.querySelectorAll("#beatChips button").forEach(b => { const on = +b.dataset.beats === m.beats;
+    b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+  $("#accentSw").classList.toggle("on", m.accent); $("#accentSw").setAttribute("aria-checked", m.accent);
+  if (dotsFor !== m.beats + ":" + m.accent) {
+    dotsFor = m.beats + ":" + m.accent;
+    $("#dots").innerHTML = Array.from({ length: m.beats }, (_, k) => `<i class="${m.accent && k === 0 && m.beats > 1 ? "accent" : ""}"></i>`).join("");
+  }
+  if (lastCount !== null && m.count !== lastCount && m.on && S.running) flashBeat(m.beat);
+  lastCount = m.count;
+  $("#metroNote").textContent = m.on && !S.running ? "Start the monitor to hear the clicks." : "";
+}
+function flashBeat(k) {
+  const dots = [...$("#dots").children];
+  dots.forEach((d, i) => d.classList.toggle("hit", i === k));
+  clearTimeout(hitT); hitT = setTimeout(() => dots.forEach(d => d.classList.remove("hit")), 110);
+}
+const setBpm = v => { v = Math.max(30, Math.min(250, Math.round(v))); $("#bpmVal").textContent = v; post("/api/metronome", { bpm: v }); };
+let taps = [];
+function tap() {
+  const now = performance.now();
+  if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+  taps.push(now); if (taps.length > 6) taps.shift();
+  if (taps.length >= 2) setBpm(60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)));
+  const b = $("#tapBtn"); b.classList.add("tapped"); clearTimeout(tap.t); tap.t = setTimeout(() => b.classList.remove("tapped"), 90);
+}
+
+// ---------------- meter animation
+const cv = $("#hist"), cx = cv.getContext("2d");
+function frame(now) {
+  const target = S && S.running ? toDb(S.level) : -120;
+  shown = target > shown ? target : Math.max(target, shown - 1.1);
+  if (target >= peakDb || now - peakAt > 1500) { peakDb = target; peakAt = now; }
+  $("#fill").style.setProperty("--w", pct(shown) + "%");
+  $("#peak").style.left = pct(peakDb) + "%";
+  $("#peak").style.opacity = peakDb > -60 ? .9 : 0;
+  $("#db").textContent = target <= -90 ? "−∞ dB" : target.toFixed(1) + " dB";
+  needle += (needleTarget - needle) * 0.3;
+  $("#needle").style.left = needle.toFixed(2) + "%";
+  drawHist();
+  requestAnimationFrame(frame);
+}
+function drawHist() {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.clearRect(0, 0, w, h);
+  cx.fillStyle = "#1b1f27"; cx.fillRect(0, h / 2, w, 1);
+  const bw = w / HIST;
+  for (let k = 0; k < HIST; k++) {
+    const p = pct(toDb(hist[k])) / 100, bh = Math.max(1, p * (h - 8));
+    cx.fillStyle = histRec[k] ? "rgba(255,77,79,.85)" : hist[k] >= .98 ? "#ff8a3d" : `rgba(62,207,142,${.35 + .6 * k / HIST})`;
+    cx.fillRect(k * bw, (h - bh) / 2, Math.max(1, bw - 1), bh);
+  }
+}
+requestAnimationFrame(frame);
+
+// ---------------- controls
+$("#recBtn").onclick = () => post("/api/record", { action: "toggle" });
+$("#powerBtn").onclick = () => post(S && S.running ? "/api/stop" : "/api/start", {});
+$("#muteBtn").onclick = () => post("/api/settings", { muted: !(S && S.muted) });
+let volT = null;
+$("#vol").oninput = e => { $("#volVal").textContent = e.target.value + "%"; clearTimeout(volT);
+  volT = setTimeout(() => post("/api/settings", { gain: e.target.value / 100 }), 40); };
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+  if (S && b.dataset.mode === S.mode && S.running && !S.notice) return;  // clicking again retries after a fallback
+  post("/api/start", { mode: b.dataset.mode, input: "auto", output: "auto" }).then(() => loadDevices(b.dataset.mode));
+});
+$("#inSel").onchange = $("#outSel").onchange = () =>
+  post("/api/start", { mode: S.mode, input: $("#inSel").value, output: $("#outSel").value });
+$("#refreshBtn").onclick = () => { toast("Looking for devices…");
+  post("/api/refresh-devices").then(() => { devMode = null; loadDevices(S.mode); }); };
+$("#folderBtn").onclick = () => post("/api/open-folder");
+$("#tunerSw").onclick = () => post("/api/tuner", { on: !(S && S.tuner.on) });
+$("#camSw").onclick = () => { const on = !(S && S.camera.on); if (on) camList = null; post("/api/camera", { on }); };
+$("#camSel").onchange = () => post("/api/camera", { device: $("#camSel").value });
+$("#vclose").onclick = () => closeVideo();
+$("#vmodal").onclick = e => { if (e.target === $("#vmodal")) closeVideo(); };
+$("#metroSw").onclick = () => post("/api/metronome", { on: !(S && S.metro.on) });
+$("#accentSw").onclick = () => post("/api/metronome", { accent: !(S && S.metro.accent) });
+$("#bpmDown").onclick = e => S && setBpm(S.metro.bpm - (e.shiftKey ? 5 : 1));
+$("#bpmUp").onclick = e => S && setBpm(S.metro.bpm + (e.shiftKey ? 5 : 1));
+$("#tapBtn").onclick = tap;
+let bpmT = null, cvT = null;
+$("#bpmSlider").oninput = e => { $("#bpmVal").textContent = e.target.value; clearTimeout(bpmT);
+  bpmT = setTimeout(() => post("/api/metronome", { bpm: +e.target.value }), 60); };
+$("#clickVol").oninput = e => { $("#clickVolVal").textContent = e.target.value + "%"; clearTimeout(cvT);
+  cvT = setTimeout(() => post("/api/metronome", { volume: e.target.value / 100 }), 60); };
+document.querySelectorAll("#beatChips button").forEach(b => b.onclick = () => post("/api/metronome", { beats: +b.dataset.beats }));
+$("#quitBtn").onclick = () => {
+  if (S && S.rec && !confirm("A recording is running. Stop it, save it and quit?")) return;
+  quitting = true; es.close();
+  fetch("/api/quit", { method: "POST", headers: HEAD, body: "{}" }).finally(() => $("#overlay").classList.add("show"));
+};
+// Mouse-clicked buttons drop focus so Space/R/M never double-trigger them.
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail > 0) b.blur(); });
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || document.activeElement.tagName === "SELECT") return;
+  if (videoName && (e.key === "Escape" || e.key === " ")) {  // the video player is open
+    e.preventDefault(); const v = $("#vplayer");
+    if (e.key === "Escape") closeVideo(); else if (v.paused) v.play(); else v.pause();
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === "r") { e.preventDefault(); if (S && S.running) $("#recBtn").click(); }
+  else if (k === "m") { e.preventDefault(); $("#muteBtn").click(); }
+  else if (k === "t") { e.preventDefault(); tap(); }
+  else if (k === " ") { e.preventDefault(); const playing = (S && S.play) || audioName;
+    if (playing) stopPlayback(); else if (takes.length && !takes[0].recording) playTake(takes[0].name); }
+});
+
+// ---------------- devices
+function fillSelect(sel, names, want, autoName) {
+  sel.innerHTML = "";
+  const a = document.createElement("option"); a.value = "auto";
+  a.textContent = "Auto" + (autoName ? ` – ${autoName}` : " (nothing found)"); sel.append(a);
+  for (const n of names) { const o = document.createElement("option"); o.value = o.textContent = n; sel.append(o); }
+  sel.value = names.includes(want) ? want : "auto";
+}
+function loadDevices(mode) {
+  devMode = mode;
+  fetch("/api/devices?mode=" + mode).then(r => r.json()).then(d => {
+    fillSelect($("#inSel"), d.inputs, S ? S.want_in : "auto", d.auto_in);
+    fillSelect($("#outSel"), d.outputs, S ? S.want_out : "auto", d.auto_out);
+  });
+}
+
+// ---------------- recordings
+function niceDate(t) {
+  const d = new Date(t * 1000), today = new Date();
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === today.toDateString()) return "Today " + time;
+  return d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + time;
+}
+const size = b => b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.round(b / 1e3) + " KB";
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7m-8.5 0 1 13h9l1-13"/></svg>',
+  clean: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10 3.5l1.6 4.4 4.4 1.6-4.4 1.6L10 15.5l-1.6-4.4L4 9.5l4.4-1.6z"/><path d="M18 13.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
+};
+const isDenoised = name => /_denoised\.(wav|mp4)$/i.test(name);
+const isVideo = name => /\.mp4$/i.test(name);
+function loadTakes() {
+  fetch("/api/recordings").then(r => r.json()).then(d => {
+    takes = d.takes;
+    const ul = $("#takes"); ul.innerHTML = "";
+    $("#empty").style.display = takes.length ? "none" : "";
+    for (const t of takes) {
+      const li = document.createElement("li"); li.dataset.name = t.name; if (t.recording) li.classList.add("live");
+      const pb = document.createElement("button"); pb.className = "play-btn"; pb.innerHTML = ICON.play;
+      pb.title = "Play"; pb.disabled = t.recording; pb.onclick = () => isPlaying(t.name) ? stopPlayback() : playTake(t.name);
+      const mid = document.createElement("div");
+      const title = document.createElement("div"); title.className = "take-title"; title.textContent = niceDate(t.mtime);
+      if (t.video) { const b = document.createElement("span"); b.className = "badge vid"; b.textContent = "video"; title.append(b); }
+      if (isDenoised(t.name)) { const b = document.createElement("span"); b.className = "badge"; b.textContent = "denoised"; title.append(b); }
+      const sub = document.createElement("div"); sub.className = "take-sub"; sub.textContent = `${t.name} · ${size(t.size)}`;
+      const dns = document.createElement("div"); dns.className = "dn-status";
+      const prog = document.createElement("div"); prog.className = "progress"; prog.innerHTML = "<i></i>";
+      mid.append(title, sub, dns, prog);
+      const dur = document.createElement("div"); dur.className = "take-dur"; dur.textContent = t.seconds != null ? mmss(t.seconds) : "";
+      const act = document.createElement("div"); act.className = "take-actions";
+      const dl = document.createElement("a"); dl.href = "/recordings/" + encodeURIComponent(t.name); dl.download = t.name;
+      dl.title = "Download"; dl.innerHTML = ICON.down;
+      const del = document.createElement("button"); del.title = "Move to Recycle Bin"; del.innerHTML = ICON.trash; del.disabled = t.recording;
+      del.onclick = () => { if (confirm(`Move this take to the Recycle Bin?\n\n${t.name}`))
+        post("/api/delete", { name: t.name }).then(r => { if (!r.error) { if (isPlaying(t.name)) stopPlayback(); toast("Moved to Recycle Bin"); loadTakes(); } }); };
+      if (!isDenoised(t.name)) {
+        const dn = document.createElement("button"); dn.className = "dn"; dn.innerHTML = ICON.clean; dn.disabled = t.recording;
+        dn.title = takes.some(o => o.name === t.name.replace(/\.(wav|mp4)$/i, "_denoised.$1"))
+          ? "Denoise again (replaces the denoised copy)" : "Denoise: save a copy with hiss and hum removed";
+        dn.onclick = () => post("/api/denoise", { name: t.name });
+        act.append(dn);
+      }
+      act.append(dl, del);
+      li.append(pb, mid, dur, act); ul.append(li);
+    }
+    renderPlayback();
+    renderDenoise();
+  });
+}
+
+// Denoising runs on the server; show which take is busy and reload the list when it's done.
+let doneAt;  // undefined until the first state arrives, so an old result isn't announced on page load
+function renderDenoise() {
+  const job = S && S.denoise;
+  document.querySelectorAll("#takes li").forEach(li => {
+    const busy = !!job && li.dataset.name === job.name, b = li.querySelector("button.dn");
+    li.classList.toggle("denoising", busy);
+    if (busy) li.querySelector(".dn-status").textContent = `Removing noise… ${Math.round(job.progress * 100)}%`;
+    if (b) { b.classList.toggle("busy", busy); b.disabled = !!job || li.classList.contains("live"); }
+  });
+  if (!S) return;
+  const d = S.denoise_done, at = d ? d.at : null;
+  if (doneAt !== undefined && d && at !== doneAt) {
+    toast(d.error ? "Couldn't denoise: " + d.error : "Saved a denoised copy");
+    loadTakes();
+  }
+  doneAt = at;
+}
+
+// Playback goes through the monitor's own audio stream while it runs (low-latency mode holds the speakers);
+// when the monitor is stopped the browser plays the file itself.
+function isPlaying(name) { return (S && S.play && S.play.name === name) || audioName === name || videoName === name; }
+function playTake(name) {
+  stopPlayback();
+  if (isVideo(name)) { openVideo(name); return; }
+  if (S && S.running) { post("/api/play", { name }); return; }
+  audioEl = new Audio("/recordings/" + encodeURIComponent(name)); audioName = name;
+  audioEl.onended = () => { audioEl = null; audioName = null; renderPlayback(); };
+  audioEl.ontimeupdate = renderPlayback;
+  audioEl.play().catch(() => toast("Couldn't play it in the browser"));
+  renderPlayback();
+}
+// Videos open in a player on the page (the browser plays their sound).
+function openVideo(name) {
+  const v = $("#vplayer"); videoName = name;
+  v.src = "/recordings/" + encodeURIComponent(name);
+  v.ontimeupdate = renderPlayback; v.onended = renderPlayback;
+  $("#vtitle").textContent = name;
+  $("#vnote").textContent = S && S.running && S.info && S.info.api === "wdm-ks"
+    ? "Low-latency mode holds the speakers, so the video plays without sound. Switch to Play-along to hear it." : "";
+  $("#vmodal").classList.add("show");
+  v.play().catch(() => {});
+  renderPlayback();
+}
+function closeVideo() {
+  const v = $("#vplayer"); v.pause(); v.removeAttribute("src"); v.load();
+  videoName = null; $("#vmodal").classList.remove("show"); renderPlayback();
+}
+function stopPlayback() {
+  if (videoName) closeVideo();
+  if (audioEl) { audioEl.pause(); audioEl = null; audioName = null; }
+  if (S && S.play) post("/api/play", { stop: true });
+  renderPlayback();
+}
+function renderPlayback() {
+  let name = null, frac = 0;
+  if (S && S.play) { name = S.play.name; frac = S.play.total ? S.play.pos / S.play.total : 0; }
+  else if (audioName && audioEl) { name = audioName; frac = audioEl.duration ? audioEl.currentTime / audioEl.duration : 0; }
+  else if (videoName) { const v = $("#vplayer"); name = videoName; frac = v.duration ? v.currentTime / v.duration : 0; }
+  document.querySelectorAll("#takes li").forEach(li => {
+    const on = li.dataset.name === name;
+    li.classList.toggle("playing", on);
+    const b = li.querySelector(".play-btn"); b.classList.toggle("on", on);
+    if (b.dataset.state !== String(on)) { b.innerHTML = on ? ICON.stop : ICON.play; b.title = on ? "Stop" : "Play"; b.dataset.state = on; }
+    if (on) li.querySelector(".progress i").style.width = (frac * 100).toFixed(1) + "%";
+  });
+}
+
+loadTakes();
+</script>
+</body>
+</html>

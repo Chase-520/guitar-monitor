@@ -1,0 +1,8 @@
+# your takes and your settings stay on your PC
+recordings/
+settings.json
+
+# Python / temporary files
+__pycache__/
+*.pyc
+*.part

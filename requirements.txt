@@ -1,0 +1,4 @@
+sounddevice>=0.4.6
+numpy>=1.22
+# Only needed for the optional camera (brings its own copy of ffmpeg)
+imageio-ffmpeg>=0.4.9
