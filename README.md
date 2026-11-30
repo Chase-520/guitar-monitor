@@ -80,6 +80,7 @@ Use `py guitar_web.py --port 9000` to use a different port, or `--no-browser` to
   but other sound on the PC is paused while it runs. *Play-along* shares the speakers, so you can play along with videos.
 - **Input / Output.** *Auto* picks the Line In and your default speakers. Pick another output to use headphones or a USB headset.
 - **Record.** Press **Record**, or the R key. Press it again to stop.
+- **Start over.** Messed up? While recording, **Start over** throws the take away (to the Recycle Bin, video included) and starts a new one right away.
 - **Recordings.** The list shows every take. The sparkle button (✦) next to a take makes a denoised copy.
   *Open folder* opens the `recordings` folder.
 - **Keys.** R records, M mutes, T taps the tempo, and Space plays or stops the last take.
