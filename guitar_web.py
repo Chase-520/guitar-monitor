@@ -254,7 +254,7 @@ class Engine:
             self.want_out = str(s.get("output", self.want_out))
             self.bpm = max(30, min(250, int(s.get("bpm", self.bpm))))
             self.beats = int(s.get("beats", self.beats)) if int(s.get("beats", self.beats)) in range(1, 13) else 4
-            self.metro_vol = max(0.0, min(1.0, float(s.get("click_volume", self.metro_vol))))
+            self.metro_vol = max(0.0, min(3.0, float(s.get("click_volume", self.metro_vol))))
             self.metro_accent = bool(s.get("accent", self.metro_accent))
             self.camera_on = bool(s.get("camera", self.camera_on))
             self.cam.want = str(s.get("camera_device", self.cam.want))
@@ -329,7 +329,7 @@ class Engine:
             if self._m_beat >= self.beats:
                 self._m_beat = 0
         if volume is not None:
-            self.metro_vol = max(0.0, min(1.0, float(volume)))
+            self.metro_vol = max(0.0, min(3.0, float(volume)))  # 300 %: about where the plain click reaches full scale
         if accent is not None:
             self.metro_accent = bool(accent)
         if on is not None:
