@@ -290,6 +290,10 @@
       <button id="recBtn" class="rec-btn" title="Record (R)">
         <span class="dot"></span><span id="recLabel">Record</span><span id="recTime"></span>
       </button>
+      <button id="redoBtn" class="btn" style="display:none" title="Throw this take away (it goes to the Recycle Bin) and start recording again">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>
+        <span>Start over</span>
+      </button>
       <button id="powerBtn" class="btn" title="Start or stop hearing the guitar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>
         <span id="powerLabel">Stop</span>
@@ -435,6 +439,7 @@ const post = (url, body = {}) => fetch(url, { method: "POST", headers: HEAD, bod
   .catch(() => ({}));
 
 let S = null, prevRecName = null, takes = [], devMode = null, quitting = false;
+let redoing = false;  // "Start over" in progress: the take stops for a moment, but nothing was saved
 let shown = -120, peakDb = -120, peakAt = 0;
 const HIST = 250, hist = new Array(HIST).fill(0), histRec = new Array(HIST).fill(false);
 let audioEl = null, audioName = null, videoName = null;
@@ -485,6 +490,8 @@ function render() {
   rb.disabled = !S.running;
   $("#recLabel").textContent = S.rec ? "Stop" : "Record";
   $("#recTime").textContent = S.rec ? mmss(S.rec.seconds) : "";
+  $("#redoBtn").style.display = S.rec || redoing ? "" : "none";
+  $("#powerBtn").style.display = S.rec || redoing ? "none" : "";  // takes its place, so the row doesn't reflow
   $("#powerLabel").textContent = S.running ? "Stop" : "Start";
   $("#muteBtn").classList.toggle("on", S.muted);
   $("#waves").style.display = S.muted ? "none" : "";
@@ -509,7 +516,7 @@ function render() {
   if (S.tuner) renderTuner();
   if (S.metro) renderMetro();
 
-  if (prevRecName && !S.rec) { toast("Saved " + prevRecName + (S.video_busy.length ? " · saving the video…" : "")); loadTakes(); }
+  if (prevRecName && !S.rec && !redoing) { toast("Saved " + prevRecName + (S.video_busy.length ? " · saving the video…" : "")); loadTakes(); }
   if (!prevRecName && S.rec) { loadTakes(); if (S.camera.on && !S.rec.video) toast("Recording sound only: the camera isn't ready"); }
   prevRecName = S.rec ? S.rec.name : null;
   renderPlayback();
@@ -676,6 +683,15 @@ requestAnimationFrame(frame);
 
 // ---------------- controls
 $("#recBtn").onclick = () => post("/api/record", { action: "toggle" });
+$("#redoBtn").onclick = () => {
+  if (redoing) return;
+  redoing = true; $("#redoBtn").disabled = true;
+  post("/api/record", { action: "restart" }).then(r => {
+    redoing = false; $("#redoBtn").disabled = false;
+    if (r.started) { toast("Take thrown away (it's in the Recycle Bin) · recording again"); loadTakes(); }
+    render();
+  });
+};
 $("#powerBtn").onclick = () => post(S && S.running ? "/api/stop" : "/api/start", {});
 $("#muteBtn").onclick = () => post("/api/settings", { muted: !(S && S.muted) });
 let volT = null;

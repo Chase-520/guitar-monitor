@@ -495,6 +495,29 @@ class Engine:
                 return self.last_saved
             return None
 
+    def restart_recording(self):
+        """Throw the take being recorded away (WAV to the Recycle Bin, unfinished video deleted)
+        and start a new one right away."""
+        with self.lock:
+            rec = self.recorder
+            if rec is None or not rec.active:
+                raise RuntimeError("Nothing is being recorded.")
+            rec.stop()
+            v = self.cam.stop_video(0)
+            if v is not None:
+                try:
+                    v.proc.kill()
+                except OSError:
+                    pass
+                v.thread.join()
+                try:
+                    os.remove(v.path)
+                except OSError:
+                    pass
+            # before the new take starts: within the same second it gets the same file name
+            recycle(rec.path)
+            return self.start_recording()
+
     def _finish_video(self, v, wav, name):
         """After a take: wait for the last video frames, then join picture and sound into the MP4."""
         err = None
@@ -815,7 +838,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/record":
                 action = body.get("action", "toggle")
                 active = engine.recorder is not None and engine.recorder.active
-                if action == "start" or (action == "toggle" and not active):
+                if action == "restart":
+                    result["started"] = engine.restart_recording()
+                elif action == "start" or (action == "toggle" and not active):
                     result["started"] = engine.start_recording()
                 else:
                     result["saved"] = engine.stop_recording()
